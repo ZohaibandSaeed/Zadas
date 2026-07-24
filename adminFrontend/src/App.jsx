@@ -8,7 +8,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 function App() {
   // Token state from sessionStorage
   const [token, setToken] = useState(sessionStorage.getItem('adminToken') || '')
-  
+
   // Login fields
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,7 +27,7 @@ function App() {
   const [pdfUrl, setPdfUrl] = useState('')
   const [githubUrl, setGithubUrl] = useState('')
   const [demoUrl, setDemoUrl] = useState('')
-  
+
   const [actionError, setActionError] = useState('')
   const [actionSuccess, setActionSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -74,7 +74,7 @@ function App() {
         username: email,
         password: password
       })
-      
+
       const accessToken = response.data.access_token
       sessionStorage.setItem('adminToken', accessToken)
       setToken(accessToken)
@@ -125,7 +125,7 @@ function App() {
       setPdfUrl('')
       setGithubUrl('')
       setDemoUrl('')
-      
+
       // Go back to list view
       setView('list')
       fetchProjects()
@@ -149,7 +149,7 @@ function App() {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       setActionSuccess("Project deleted successfully!")
       fetchProjects()
     } catch (err) {
@@ -164,7 +164,7 @@ function App() {
       <div className="auth-wrapper">
         <div className="auth-card">
           <div className="auth-header">
-            <Folder size={40} color="#7c3aed" style={{ marginBottom: '1rem', display: 'inline-block' }} />
+            <Folder size={40} color="#6d28d9" style={{ marginBottom: '1rem', display: 'inline-block' }} />
             <h2>Admin Console</h2>
             <p>Please log in using your administrator credentials</p>
           </div>
@@ -180,12 +180,12 @@ function App() {
             <div className="form-group">
               <label>Email Address</label>
               <div style={{ position: 'relative' }}>
-                <Mail size={16} color="#6b7280" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+                <Mail size={16} color="#9ca3af" style={{ position: 'absolute', left: '12px', top: '12px' }} />
                 <input
                   type="email"
                   className="form-control"
                   style={{ paddingLeft: '2.5rem', width: '100%' }}
-                  placeholder="zohaib45215330@gmail.com"
+                  placeholder="username@gmail.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -196,7 +196,7 @@ function App() {
             <div className="form-group">
               <label>Password</label>
               <div style={{ position: 'relative' }}>
-                <Lock size={16} color="#6b7280" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+                <Lock size={16} color="#9ca3af" style={{ position: 'absolute', left: '12px', top: '12px' }} />
                 <input
                   type="password"
                   className="form-control"
@@ -232,7 +232,7 @@ function App() {
           <nav>
             <ul className="menu-list">
               <li>
-                <div 
+                <div
                   className={`menu-item ${view === 'list' ? 'active' : ''}`}
                   onClick={() => setView('list')}
                 >
@@ -241,7 +241,7 @@ function App() {
                 </div>
               </li>
               <li>
-                <div 
+                <div
                   className={`menu-item ${view === 'add' ? 'active' : ''}`}
                   onClick={() => setView('add')}
                 >
@@ -254,7 +254,7 @@ function App() {
         </div>
 
         <div className="sidebar-footer">
-          <div className="menu-item" onClick={handleLogout} style={{ color: '#f87171' }}>
+          <div className="menu-item" onClick={handleLogout} style={{ color: '#dc2626' }}>
             <LogOut size={18} />
             <span>Sign Out</span>
           </div>
@@ -267,8 +267,8 @@ function App() {
           <div className="page-title">
             <h2>{view === 'list' ? 'Manage Projects' : 'Upload Project Idea'}</h2>
             <p>
-              {view === 'list' 
-                ? 'View, edit, or delete existing project ideas.' 
+              {view === 'list'
+                ? 'View, edit, or delete existing project ideas.'
                 : 'Create ideas and add video links and presentation slide links.'}
             </p>
           </div>
@@ -293,12 +293,12 @@ function App() {
           <div className="panel-card">
             <h3>Project Ideas List</h3>
             {listLoading ? (
-              <div style={{ textAlign: 'center', padding: '3rem', color: '#9ca3af' }}>
+              <div style={{ textAlign: 'center', padding: '3rem', color: '#9ca3af', fontSize: '0.95rem' }}>
                 Fetching projects from database...
               </div>
             ) : projects.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '3rem', color: '#9ca3af' }}>
-                No project ideas found. Click "Add Project Idea" to create one.
+              <div style={{ textAlign: 'center', padding: '3rem', color: '#9ca3af', fontSize: '0.95rem' }}>
+                No project ideas found. Click &ldquo;Add Project Idea&rdquo; to create one.
               </div>
             ) : (
               <div className="table-responsive">
@@ -319,20 +319,20 @@ function App() {
                         <td style={{ fontWeight: 600 }}>{project.title}</td>
                         <td>
                           {project.video_url ? (
-                            <a href={project.video_url} target="_blank" rel="noopener noreferrer" className="badge-url" style={{ color: '#ff4d4d' }}>
+                            <a href={project.video_url} target="_blank" rel="noopener noreferrer" className="badge-url" style={{ color: '#dc2626', borderColor: '#fca5a5', background: '#fff5f5' }}>
                               <Video size={12} /> Watch Video
                             </a>
                           ) : (
-                            <span style={{ color: '#6b7280' }}>None</span>
+                            <span style={{ color: '#d1d5db' }}>—</span>
                           )}
                         </td>
                         <td>
                           {project.pdf_url ? (
-                            <a href={project.pdf_url} target="_blank" rel="noopener noreferrer" className="badge-url" style={{ color: '#60a5fa' }}>
+                            <a href={project.pdf_url} target="_blank" rel="noopener noreferrer" className="badge-url" style={{ color: '#2563eb', borderColor: '#bfdbfe', background: '#eff6ff' }}>
                               <FileText size={12} /> Open Slides
                             </a>
                           ) : (
-                            <span style={{ color: '#6b7280' }}>None</span>
+                            <span style={{ color: '#d1d5db' }}>—</span>
                           )}
                         </td>
                         <td>
@@ -341,20 +341,20 @@ function App() {
                               <LinkIcon size={12} /> Repo Link
                             </a>
                           ) : (
-                            <span style={{ color: '#6b7280' }}>None</span>
+                            <span style={{ color: '#d1d5db' }}>—</span>
                           )}
                         </td>
                         <td>
                           {project.demo_url ? (
-                            <a href={project.demo_url} target="_blank" rel="noopener noreferrer" className="badge-url" style={{ color: '#10b981' }}>
+                            <a href={project.demo_url} target="_blank" rel="noopener noreferrer" className="badge-url" style={{ color: '#059669', borderColor: '#a7f3d0', background: '#f0fdf9' }}>
                               <LinkIcon size={12} /> Live Demo
                             </a>
                           ) : (
-                            <span style={{ color: '#6b7280' }}>None</span>
+                            <span style={{ color: '#d1d5db' }}>—</span>
                           )}
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <button 
+                          <button
                             className="btn-delete"
                             onClick={() => handleDeleteProject(project.id)}
                             title="Delete project"
@@ -448,10 +448,10 @@ function App() {
                 />
               </div>
 
-              <button 
-                type="submit" 
-                className="btn-primary" 
-                style={{ marginTop: '2rem', width: '100%', padding: '0.9rem' }} 
+              <button
+                type="submit"
+                className="btn-primary"
+                style={{ marginTop: '2rem', width: '100%', padding: '0.9rem' }}
                 disabled={submitting}
               >
                 {submitting ? 'Creating Project...' : 'Create Project Idea'}

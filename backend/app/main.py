@@ -10,10 +10,12 @@ app = FastAPI(
 )
 
 # Configure CORS
-# Allow all origins for dev; update to production client URLs in env later
+# Allow strict origins for production (Netlify) and local development
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://zadas.netlify.app"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

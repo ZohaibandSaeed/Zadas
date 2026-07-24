@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { SignedIn, SignedOut, SignInButton, UserButton, useUser, useAuth } from '@clerk/clerk-react'
-import { Heart, MessageSquare, Folder, ArrowRight, Code, ExternalLink, Video, FileText, Sun, Moon, Play, ArrowLeft, Share2, Sparkles, X, Send, Search, Mail, Phone } from 'lucide-react'
+import { Heart, MessageSquare, Folder, ArrowRight, Code, ExternalLink, Video, FileText, Sun, Moon, Play, ArrowLeft, Share2, Sparkles, X, Send, Search, Mail, Phone, RefreshCw } from 'lucide-react'
 import axios from 'axios'
 
 // API base URL
@@ -53,9 +53,18 @@ function App() {
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('')
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  // Infinite Scroll state
+  const [offset, setOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const limit = 20
 
   const messagesEndRef = useRef(null)
   const commentsEndRef = useRef(null)
+  const scrollPositionRef = useRef(0)
+  const observerRef = useRef(null)
 
   // Apply theme class to document body
   useEffect(() => {
@@ -69,7 +78,9 @@ function App() {
 
   // Fetch projects from database
   useEffect(() => {
-    fetchProjects()
+    setOffset(0)
+    setHasMore(true)
+    fetchProjects(true, 0)
   }, [user])
 
   // Scroll to bottom of chat
@@ -79,24 +90,97 @@ function App() {
     }
   }, [chatMessages, chatLoading])
 
-  // Fetch comments when selectedProject changes
+  // Fetch comments when selectedProject changes and manage scroll
   useEffect(() => {
     if (selectedProject) {
+      window.scrollTo(0, 0)
       fetchComments(selectedProject.id)
+    } else {
+      // Small timeout ensures the DOM has updated and grid is rendered before restoring scroll
+      setTimeout(() => {
+        window.scrollTo(0, scrollPositionRef.current)
+      }, 0)
     }
   }, [selectedProject])
 
-  const fetchProjects = async () => {
+  // Auto-load project from URL
+  useEffect(() => {
+    if (projects.length > 0 && !selectedProject) {
+      const params = new URLSearchParams(window.location.search)
+      const projectId = params.get('project')
+      if (projectId) {
+        const proj = projects.find(p => p.id.toString() === projectId)
+        if (proj) {
+          setSelectedProject(proj)
+        }
+      }
+    }
+  }, [projects])
+
+  const handleSelectProject = (project) => {
+    scrollPositionRef.current = window.scrollY
+    setSelectedProject(project)
+    window.history.pushState(null, '', `?project=${project.id}`)
+  }
+
+  const handleCloseProject = () => {
+    setSelectedProject(null)
+    setChatOpen(false)
+    setCommentsOpen(false)
+    window.history.pushState(null, '', window.location.pathname)
+  }
+
+  const handleShareWhatsApp = () => {
+    if (!selectedProject) return
+    const url = `https://zadas.netlify.app/?project=${selectedProject.id}`
+    const text = `Check out this awesome project idea: ${selectedProject.title}! View here: ${url}`
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank')
+  }
+
+  const handleRefresh = async () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setIsRefreshing(true)
+    setOffset(0)
+    setHasMore(true)
+    await fetchProjects(true, 0)
+    if (selectedProject) {
+      await fetchComments(selectedProject.id)
+    }
+    // Keep the light red color visible for a moment
+    setTimeout(() => setIsRefreshing(false), 600)
+  }
+
+  const fetchProjects = async (isInitial = true, currentOffset = 0) => {
     try {
-      setLoading(true)
+      if (isInitial) setLoading(true)
+      else setLoadingMore(true)
+
       const token = user ? await getToken() : null
       const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {}
-      const response = await axios.get(`${API_URL}/projects`, config)
-      setProjects(response.data)
+      const response = await axios.get(`${API_URL}/projects?offset=${currentOffset}&limit=${limit}`, config)
+      
+      const newProjects = response.data
+      
+      if (newProjects.length < limit) {
+        setHasMore(false)
+      } else {
+        setHasMore(true)
+      }
+
+      if (isInitial) {
+        setProjects(newProjects)
+      } else {
+        setProjects(prev => {
+          // Prevent duplicates by checking ID
+          const existingIds = new Set(prev.map(p => p.id))
+          const filteredNew = newProjects.filter(p => !existingIds.has(p.id))
+          return [...prev, ...filteredNew]
+        })
+      }
     } catch (error) {
       console.error("Error fetching projects:", error)
       // Fallback LabLab style sample projects
-      setProjects([
+      const sampleProjects = [
         {
           id: 1,
           title: "BobGuard: AI PR Architect",
@@ -129,11 +213,36 @@ function App() {
           github_url: "https://github.com",
           demo_url: "https://demo.com"
         }
-      ])
+      ]
+      if (isInitial) {
+        setProjects(sampleProjects)
+        setHasMore(false)
+      }
     } finally {
-      setLoading(false)
+      if (isInitial) setLoading(false)
+      else setLoadingMore(false)
     }
   }
+
+  // Intersection Observer for Infinite Scrolling
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loading && !loadingMore && !searchQuery && !selectedProject) {
+          const nextOffset = offset + limit
+          setOffset(nextOffset)
+          fetchProjects(false, nextOffset)
+        }
+      },
+      { rootMargin: '100px', threshold: 0.1 }
+    )
+    if (observerRef.current) {
+      observer.observe(observerRef.current)
+    }
+    return () => {
+      if (observerRef.current) observer.unobserve(observerRef.current)
+    }
+  }, [hasMore, loading, loadingMore, offset, searchQuery, selectedProject, user, getToken])
 
   // Fetch comments for current project
   const fetchComments = async (projectId) => {
@@ -279,9 +388,7 @@ function App() {
             className="logo"
             onClick={(e) => {
               e.preventDefault()
-              setSelectedProject(null)
-              setChatOpen(false)
-              setCommentsOpen(false)
+              handleCloseProject()
             }}
           >
             <img src="/logo.png" alt="Zadas Logo" className="logo-img" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
@@ -289,6 +396,15 @@ function App() {
           </a>
 
           <div className="nav-links">
+            <button
+              className="theme-toggle-btn"
+              onClick={handleRefresh}
+              title="Refresh Page"
+              style={isRefreshing ? { color: '#ef4444' } : {}}
+            >
+              <RefreshCw size={18} />
+            </button>
+
             {/* Theme Switcher */}
             <button
               className="theme-toggle-btn"
@@ -359,8 +475,22 @@ function App() {
               </div>
 
               {loading ? (
-                <div style={{ padding: '6rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                  Loading project submissions...
+                <div className="lablab-grid">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <div key={n} className="lablab-card">
+                      <div className="skeleton skeleton-thumbnail" />
+                      <div className="card-content">
+                        <div className="skeleton skeleton-title" />
+                        <div className="skeleton skeleton-text" />
+                        <div className="skeleton skeleton-text" />
+                        <div className="skeleton skeleton-text short" />
+                        <div style={{ display: 'flex', gap: '1.25rem', marginTop: '1.5rem' }}>
+                          <div className="skeleton skeleton-text short" style={{ width: '40px', height: '14px' }} />
+                          <div className="skeleton skeleton-text short" style={{ width: '40px', height: '14px' }} />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="lablab-grid">
@@ -370,7 +500,7 @@ function App() {
                       <div
                         key={project.id}
                         className="lablab-card"
-                        onClick={() => setSelectedProject(project)}
+                        onClick={() => handleSelectProject(project)}
                       >
                         {/* Cover Thumbnail Banner */}
                         <div className="card-thumbnail" style={{ background: gradientBg }}>
@@ -421,17 +551,42 @@ function App() {
                   })}
                 </div>
               )}
+
+              {/* Infinite Scroll Loaders & Observer Trigger */}
+              {!loading && !selectedProject && !searchQuery && (
+                <>
+                  {loadingMore && (
+                    <div className="lablab-grid" style={{ marginTop: '2rem' }}>
+                      {[1, 2, 3].map((n) => (
+                        <div key={`loader-${n}`} className="lablab-card">
+                          <div className="skeleton skeleton-thumbnail" />
+                          <div className="card-content">
+                            <div className="skeleton skeleton-title" />
+                            <div className="skeleton skeleton-text" />
+                            <div className="skeleton skeleton-text" />
+                            <div className="skeleton skeleton-text short" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {!hasMore && projects.length > 0 && (
+                    <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                      You've reached the end of the projects!
+                    </div>
+                  )}
+
+                  <div ref={observerRef} style={{ height: '20px', width: '100%' }} />
+                </>
+              )}
             </>
           )}
 
           {/* PROJECT DETAIL PAGE VIEW */}
           {selectedProject && (
             <div className="detail-view-container">
-              <button className="back-btn" onClick={() => {
-                setSelectedProject(null)
-                setChatOpen(false)
-                setCommentsOpen(false)
-              }}>
+              <button className="back-btn" onClick={handleCloseProject}>
                 <ArrowLeft size={16} /> Submissions / {selectedProject.title}
               </button>
 
@@ -489,6 +644,14 @@ function App() {
                         <MessageSquare size={16} />
                         <span>{selectedProject.comments_count || 0}</span>
                       </button>
+
+                      <button
+                        className="like-badge-btn"
+                        onClick={handleShareWhatsApp}
+                      >
+                        <Share2 size={16} />
+                        <span>Share</span>
+                      </button>
                     </div>
                   </div>
 
@@ -532,20 +695,24 @@ function App() {
                 <div className="sidebar-col">
                   <div className="sidebar-title">Explore Projects</div>
 
-                  {projects.filter(p => p.id !== selectedProject.id).map(p => (
-                    <div
-                      key={p.id}
-                      className="mini-card"
-                      onClick={() => {
-                        setSelectedProject(p)
-                        setChatOpen(false)
-                        setCommentsOpen(false)
-                      }}
-                    >
-                      <h4>{p.title}</h4>
-                      <p>{p.description || "Project submission"}</p>
-                    </div>
-                  ))}
+                  {([...projects]
+                    .filter(p => p.id !== selectedProject.id)
+                    .sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0))
+                    .slice(0, 5))
+                    .map(p => (
+                      <div
+                        key={p.id}
+                        className="mini-card"
+                        onClick={() => {
+                          handleSelectProject(p)
+                          setChatOpen(false)
+                          setCommentsOpen(false)
+                        }}
+                      >
+                        <h4>{p.title}</h4>
+                        <p>{p.description || "Project submission"}</p>
+                      </div>
+                    ))}
                 </div>
               </div>
             </div>
@@ -692,7 +859,7 @@ function App() {
           <div className="footer-links-grid">
             <div className="footer-links-col">
               <h4>Platform</h4>
-              <a href="#" onClick={(e) => { e.preventDefault(); setSelectedProject(null); }}>Browse Ideas</a>
+              <a href="#" onClick={(e) => { e.preventDefault(); handleCloseProject(); }}>Browse Ideas</a>
               <a href="https://github.com" target="_blank" rel="noopener noreferrer">Contribution</a>
               <a href="https://clerk.com" target="_blank" rel="noopener noreferrer">Student Security</a>
             </div>
